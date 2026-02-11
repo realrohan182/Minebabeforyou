@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pookie Arcade 💖</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+    <style>
+        :root { --bg: #ffe6f0; --primary: #ff4d79; --secondary: #ff8fa3; --text: #4a1c28; --glass: rgba(255, 255, 255, 0.95); }
+        body { font-family: 'Nunito', sans-serif; background: linear-gradient(135deg, var(--bg), #ffd6e5); color: var(--text); margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; text-align: center; overflow: hidden; user-select: none; }
+        
+        .screen { display: none; background: var(--glass); padding: 25px; border-radius: 25px; box-shadow: 0 10px 30px rgba(255, 77, 121, 0.2); width: 90%; max-width: 400px; border: 3px solid white; animation: fadeIn 0.4s; }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+        h1, h2 { font-family: 'Fredoka', sans-serif; color: var(--primary); margin-bottom: 10px; }
+        .btn { background: linear-gradient(45deg, var(--primary), var(--secondary)); color: white; border: none; padding: 12px; border-radius: 50px; font-size: 1.1rem; font-weight: bold; width: 100%; margin-top: 10px; cursor: pointer; box-shadow: 0 5px 15px rgba(255, 77, 121, 0.3); transition: 0.2s; }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { background: #ccc; box-shadow: none; cursor: not-allowed; color: #666; }
+        
+        input { width: 80%; padding: 12px; border-radius: 10px; border: 2px solid var(--secondary); font-size: 1.2rem; text-align: center; margin-top: 10px; font-weight: bold; }
+        .code-box { background: white; padding: 15px; font-size: 1.5rem; font-weight: bold; color: var(--primary); border-radius: 10px; border: 2px dashed var(--primary); margin: 15px 0; letter-spacing: 2px; user-select: all; }
+        .status-text { font-size: 1.2rem; font-weight: bold; margin-bottom: 15px; color: var(--primary); min-height: 30px; }
+        .score-board { display: flex; justify-content: space-between; font-weight: bold; font-size: 1.1rem; margin-bottom: 10px; border-bottom: 2px dashed #ccc; padding-bottom: 10px;}
+
+        /* Game Areas */
+        .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 15px 0; }
+        .cell { background: white; border: 3px solid #ffb3c6; border-radius: 15px; height: 80px; display: flex; align-items: center; justify-content: center; font-size: 3rem; cursor: pointer; }
+        .archery-zone { width: 100%; height: 60px; background: #fff; border-radius: 30px; border: 2px solid var(--secondary); position: relative; overflow: hidden; margin: 20px 0; }
+        .target-center { position: absolute; left: 50%; top: 0; height: 100%; width: 10px; background: rgba(0,255,0,0.3); transform: translateX(-5%); }
+        .heart-arrow { position: absolute; top: 5px; left: 0; font-size: 2rem; transition: left 0.05s linear; }
+        .memory-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 15px 0; }
+        .mem-card { background: var(--primary); border-radius: 10px; height: 70px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: transparent; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .mem-card.flipped { background: white; color: var(--text); border: 2px solid var(--primary); transform: rotateY(180deg); pointer-events: none; }
+        .mem-card.matched { opacity: 0.5; pointer-events: none; background: #a8e6cf; color: #1b5e20; border-color: #1b5e20; }
+        .slap-arena { background: #fff; border: 3px solid #ffb3c6; border-radius: 20px; height: 150px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 20px; margin: 15px 0; transition: background 0.2s; overflow: hidden; }
+        .hand { font-size: 4rem; transition: transform 0.15s ease-out; }
+        .hand-opponent { transform: translateY(-10px); }
+        .hand-me { transform: translateY(10px); }
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen" class="screen active">
+        <h1>Pookie Arcade 🎮</h1>
+        <p>Live games for Rohan & Suvecha!</p>
+        <button class="btn" onclick="hostGame()">🧸 Create Room</button>
+        <button class="btn" style="background: linear-gradient(45deg, #a8e6cf, #3b8d99);" onclick="showJoinScreen()">🎀 Join Room</button>
+    </div>
+
+    <div id="host-screen" class="screen">
+        <h2>Your Room is Ready! 💌</h2>
+        <div class="code-box" id="room-code">Generating...</div>
+        <p>Send this to Suvecha and wait...</p>
+    </div>
+
+    <div id="join-screen" class="screen">
+        <h2>Join Rohan 💕</h2>
+        <input type="text" id="join-code" placeholder="Enter Code">
+        <button class="btn" id="join-btn" onclick="joinGame()">Connect!</button>
+        <p id="join-status" style="margin-top:10px; color:#888;"></p>
+    </div>
+
+    <div id="hub-screen" class="screen">
+        <h2>Connected! 💑</h2>
+        <p>Choose a game to play together:</p>
+        <button class="btn hub-btn" onclick="requestGame('slap')">👋 Red Hands (Slap)</button>
+        <button class="btn hub-btn" onclick="requestGame('tictactoe')">❌⭕ Tic-Tac-Toe</button>
+        <button class="btn hub-btn" onclick="requestGame('archery')">🏹 Cupid's Archery</button>
+        <button class="btn hub-btn" onclick="requestGame('memory')">🧩 Memory Puzzle</button>
+        <p style="font-size: 0.8rem; color: #888; margin-top: 15px;">Only Rohan (Host) can pick games, Suvecha's screen will follow!</p>
+    </div>
+
+    <div id="game-slap" class="screen">
+        <h2>Pookie Slap 👋</h2>
+        <div class="score-board"><span id="my-slap-score">Me: 0</span><span id="partner-slap-score">Partner: 0</span></div>
+        <div id="slap-status" class="status-text">Loading...</div>
+        <div class="slap-arena" id="slap-arena">
+            <div class="hand hand-opponent" id="hand-opponent">🖐️</div><div class="hand hand-me" id="hand-me">🤚</div>
+        </div>
+        <button class="btn" id="btn-slap" style="display:none; background:#ff4d79;" onclick="doSlap()">SLAP 👋</button>
+        <button class="btn" id="btn-dodge" style="display:none; background:#3b8d99;" onclick="doDodge()">DODGE 💨</button>
+        <button class="btn" style="background:#ccc; color:#333; margin-top:10px;" onclick="requestGame('hub')">🏠 Back to Hub</button>
+    </div>
+
+    <div id="game-tictactoe" class="screen">
+        <h2>Tic-Tac-Toe</h2>
+        <div id="ttt-status" class="status-text"></div>
+        <div class="board">
+            <div class="cell" onclick="makeTTTMove(0)"></div><div class="cell" onclick="makeTTTMove(1)"></div><div class="cell" onclick="makeTTTMove(2)"></div>
+            <div class="cell" onclick="makeTTTMove(3)"></div><div class="cell" onclick="makeTTTMove(4)"></div><div class="cell" onclick="makeTTTMove(5)"></div>
+            <div class="cell" onclick="makeTTTMove(6)"></div><div class="cell" onclick="makeTTTMove(7)"></div><div class="cell" onclick="makeTTTMove(8)"></div>
+        </div>
+        <button class="btn" style="background:#ccc; color:#333;" onclick="requestGame('hub')">🏠 Back to Hub</button>
+    </div>
+
+    <div id="game-archery" class="screen">
+        <h2>Cupid's Archery 🏹</h2>
+        <div class="score-board"><span id="my-archery-score">Me: 0</span><span id="partner-archery-score">Partner: 0</span></div>
+        <div class="archery-zone"><div class="target-center"></div><div class="heart-arrow" id="moving-heart">💖</div></div>
+        <button class="btn" id="shoot-btn" onclick="shootArrow()">SHOOT! 🎯</button>
+        <div id="archery-status" class="status-text" style="margin-top:10px;"></div>
+        <button class="btn" style="background:#ccc; color:#333; margin-top:5px;" onclick="requestGame('hub')">🏠 Back to Hub</button>
+    </div>
+
+    <div id="game-memory" class="screen">
+        <h2>Memory Hearts 🧩</h2>
+        <div id="mem-status" class="status-text"></div>
+        <div class="score-board"><span id="my-mem-score">Me: 0</span><span id="partner-mem-score">Partner: 0</span></div>
+        <div class="memory-board" id="mem-board"></div>
+        <button class="btn" style="background:#ccc; color:#333;" onclick="requestGame('hub')">🏠 Back to Hub</button>
+    </div>
+
+    <script>
+        /* ================= ENGINE CHECK & NETWORKING ================= */
+        let peer = null, connection = null;
+        let isHost = false, myName = "Suvecha", partnerName = "Rohan";
+        let mySymbol = '🎀';
+
+        function checkEngine() {
+            if (typeof Peer === 'undefined') {
+                alert("Game engine is still connecting... Please wait 2 seconds or refresh the page!");
+                return false;
+            }
+            return true;
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function hostGame() {
+            if(!checkEngine()) return;
+            showScreen('host-screen');
+            isHost = true; myName = "Rohan"; partnerName = "Suvecha"; mySymbol = '🧸';
+            const shortID = "LOVE-" + Math.random().toString(36).substr(2, 4).toUpperCase();
+            
+            peer = new Peer(shortID, {
+                config: { 'iceServers': [{ urls: 'stun:stun.l.google.com:19302' }] }
+            });
+            
+            peer.on('open', id => document.getElementById('room-code').innerText = id);
+            peer.on('connection', conn => { connection = conn; setupConnection(); });
+        }
+
+        function showJoinScreen() {
+            if(!checkEngine()) return;
+            showScreen('join-screen'); 
+        }
+
+        function joinGame() {
+            const code = document.getElementById('join-code').value.trim().toUpperCase();
+            if (!code) return;
+            document.getElementById('join-btn').disabled = true;
+            document.getElementById('join-status').innerText = "Connecting...";
+            
+            peer = new Peer(undefined, {
+                config: { 'iceServers': [{ urls: 'stun:stun.l.google.com:19302' }] }
+            });
+            
+            peer.on('open', () => {
+                connection = peer.connect(code);
+                connection.on('open', setupConnection);
+                connection.on('error', () => { alert("Failed! Check code."); document.getElementById('join-btn').disabled = false; });
+            });
+        }
+
+        function setupConnection() {
+            showScreen('hub-screen');
+            if(!isHost) {
+                document.querySelectorAll('.hub-btn').forEach(btn => btn.style.display = 'none');
+                document.getElementById('hub-screen').innerHTML += "<p style='color:var(--primary); font-weight:bold; margin-top:20px;'>Waiting for Rohan to pick a game...</p>";
+            }
+
+            connection.on('data', data => {
+                if (data.type === 'switch_game') loadGame(data.gameId);
+                if (data.type === 'slap_attack') receiveSlapAttack();
+                if (data.type === 'slap_result') receiveSlapResult(data.result);
+                if (data.type === 'ttt_move') receiveTTTMove(data.index, data.symbol);
+                if (data.type === 'archery_score') receiveArcheryScore(data.score);
+                if (data.type === 'mem_init') initMemoryBoard(data.board);
+                if (data.type === 'mem_flip') receiveMemFlip(data.index);
+            });
+        }
+
+        function requestGame(gameId) { connection.send({ type: 'switch_game', gameId: gameId }); loadGame(gameId); }
+        function loadGame(gameId) {
+            if (gameId === 'hub') showScreen('hub-screen');
+            if (gameId === 'slap') { showScreen('game-slap'); initSlapGame(); }
+            if (gameId === 'tictactoe') { showScreen('game-tictactoe'); resetTTT(); }
+            if (gameId === 'archery') { showScreen('game-archery'); startArchery(); }
+            if (gameId === 'memory') { showScreen('game-memory'); startMemory(); }
+        }
+
+        /* ================= GAME 1: SLAP ================= */
+        let mySlapScore = 0, partnerSlapScore = 0, isSlapAttacker = false, slapIncoming = false, slapTimeout;
+        function initSlapGame() { mySlapScore = 0; partnerSlapScore = 0; isSlapAttacker = isHost; slapIncoming = false; updateSlapUI("First to 5 wins."); }
+        function updateSlapUI(msg) { document.getElementById('my-slap-score').innerText = `${myName}: ${mySlapScore}`; document.getElementById('partner-slap-score').innerText = `${partnerName}: ${partnerSlapScore}`; document.getElementById('btn-slap').style.display = isSlapAttacker ? 'inline-block' : 'none'; document.getElementById('btn-dodge').style.display = isSlapAttacker ? 'none' : 'inline-block'; if(msg) document.getElementById('slap-status').innerText = msg; else document.getElementById('slap-status').innerText = isSlapAttacker ? "Your turn to SLAP! 👋" : "Get ready to DODGE! 💨"; document.getElementById('slap-arena').style.backgroundColor = "#fff"; document.getElementById('btn-slap').disabled = false; }
+        function doSlap() { if(!isSlapAttacker) return; document.getElementById('btn-slap').disabled = true; updateSlapUI("Slapping..."); connection.send({ type: 'slap_attack' }); document.getElementById('hand-me').style.transform = "translateY(-60px)"; setTimeout(() => document.getElementById('hand-me').style.transform = "translateY(10px)", 300); }
+        function receiveSlapAttack() { slapIncoming = true; updateSlapUI("⚠️ DODGE NOW!!"); document.getElementById('slap-arena').style.backgroundColor = "#ffcccb"; document.getElementById('hand-opponent').style.transform = "translateY(60px)"; slapTimeout = setTimeout(() => { if(slapIncoming) { slapIncoming = false; partnerSlapScore++; updateSlapUI("💥 Ouch! Hit!"); connection.send({ type: 'slap_result', result: 'hit' }); checkSlapWin(); setTimeout(() => { document.getElementById('hand-opponent').style.transform = "translateY(-10px)"; updateSlapUI(); }, 1500); } }, 500); }
+        function doDodge() { if(isSlapAttacker) return; if(slapIncoming) { clearTimeout(slapTimeout); slapIncoming = false; isSlapAttacker = true; updateSlapUI("💨 Dodged! Your turn!"); connection.send({ type: 'slap_result', result: 'dodged' }); document.getElementById('hand-me').style.transform = "translateY(80px)"; setTimeout(() => { document.getElementById('hand-opponent').style.transform = "translateY(-10px)"; document.getElementById('hand-me').style.transform = "translateY(10px)"; updateSlapUI(); }, 1500); } else { updateSlapUI("😅 Flinched! Too early!"); connection.send({ type: 'slap_result', result: 'flinched' }); document.getElementById('hand-me').style.transform = "translateY(80px)"; setTimeout(() => { document.getElementById('hand-me').style.transform = "translateY(10px)"; updateSlapUI(); }, 1500); } }
+        function receiveSlapResult(result) { if(result === 'hit') { mySlapScore++; updateSlapUI("💥 Hit landed!"); } else if (result === 'dodged') { isSlapAttacker = false; updateSlapUI("💨 They dodged!"); } else if (result === 'flinched') { updateSlapUI("😅 They flinched!"); } checkSlapWin(); setTimeout(() => { updateSlapUI(); }, 1500); }
+        function checkSlapWin() { if(mySlapScore >= 5 || partnerSlapScore >= 5) { document.getElementById('slap-status').innerText = mySlapScore >= 5 ? "YOU WIN! 🎉" : partnerName + " WINS! 💔"; document.getElementById('btn-slap').style.display = 'none'; document.getElementById('btn-dodge').style.display = 'none'; } }
+
+        /* ================= GAME 2: TTT ================= */
+        let tttBoard = ['', '', '', '', '', '', '', '', ''], tttActive = true, myTTTTurn = false;
+        function resetTTT() { tttBoard = ['', '', '', '', '', '', '', '', '']; tttActive = true; myTTTTurn = isHost; document.querySelectorAll('.cell').forEach(c => { c.innerText = ''; c.classList.remove('taken'); }); updateTTTStatus(); }
+        function updateTTTStatus() { const st = document.getElementById('ttt-status'); if(!tttActive) return; st.innerText = myTTTTurn ? "Your Turn! " + mySymbol : `Waiting for ${partnerName}...`; st.style.color = myTTTTurn ? "green" : "var(--primary)"; }
+        function makeTTTMove(idx) { if (!myTTTTurn || !tttActive || tttBoard[idx] !== '') return; tttBoard[idx] = mySymbol; let cell = document.getElementsByClassName('cell')[idx]; cell.innerText = mySymbol; cell.classList.add('taken'); connection.send({ type: 'ttt_move', index: idx, symbol: mySymbol }); myTTTTurn = false; checkTTTWin(); updateTTTStatus(); }
+        function receiveTTTMove(idx, symbol) { tttBoard[idx] = symbol; let cell = document.getElementsByClassName('cell')[idx]; cell.innerText = symbol; cell.classList.add('taken'); myTTTTurn = true; checkTTTWin(); updateTTTStatus(); navigator.vibrate(100); }
+        function checkTTTWin() { const wins = [ [0,1,2], [3,4,5], [6,7,8], [0,3,6], [1,4,7], [2,5,8], [0,4,8], [2,4,6] ]; for (let w of wins) { if (tttBoard[w[0]] && tttBoard[w[0]] === tttBoard[w[1]] && tttBoard[w[0]] === tttBoard[w[2]]) { tttActive = false; document.getElementById('ttt-status').innerText = tttBoard[w[0]] === mySymbol ? "YOU WIN! 🎉" : partnerName + " WINS! 💔"; return; } } if (!tttBoard.includes('')) { tttActive = false; document.getElementById('ttt-status').innerText = "DRAW! 🤝"; } }
+
+        /* ================= GAME 3: ARCHERY ================= */
+        let archeryPos = 0, archeryDir = 1, archeryAnim, myArcheryScore = 0, partnerArcheryScore = 0, shots = 0;
+        function startArchery() { myArcheryScore = 0; partnerArcheryScore = 0; shots = 0; document.getElementById('my-archery-score').innerText = `Me: 0`; document.getElementById('partner-archery-score').innerText = `Partner: 0`; document.getElementById('archery-status').innerText = ""; document.getElementById('shoot-btn').disabled = false; animateHeart(); }
+        function animateHeart() { const heart = document.getElementById('moving-heart'); archeryPos += 2.5 * archeryDir; if(archeryPos > 90 || archeryPos < 0) archeryDir *= -1; heart.style.left = archeryPos + "%"; archeryAnim = requestAnimationFrame(animateHeart); }
+        function shootArrow() { if(shots >= 3) return; shots++; let distance = Math.abs(archeryPos - 45); let score = Math.max(0, 100 - (distance * 3)); score = Math.floor(score); myArcheryScore += score; document.getElementById('my-archery-score').innerText = `Me: ${myArcheryScore}`; document.getElementById('archery-status').innerText = `Shot ${shots}/3: +${score} pts!`; connection.send({ type: 'archery_score', score: myArcheryScore }); if(shots >= 3) { document.getElementById('shoot-btn').disabled = true; checkArcheryWinner(); } }
+        function receiveArcheryScore(totalScore) { partnerArcheryScore = totalScore; document.getElementById('partner-archery-score').innerText = `Partner: ${partnerArcheryScore}`; checkArcheryWinner(); }
+        function checkArcheryWinner() { if(shots === 3) { let txt = "Waiting for partner..."; if(myArcheryScore > partnerArcheryScore) txt = "YOU WIN! 🏹❤️"; else if (partnerArcheryScore > myArcheryScore) txt = partnerName + " WINS! 💔"; else txt = "IT'S A TIE!"; document.getElementById('archery-status').innerText = txt; cancelAnimationFrame(archeryAnim); } }
+
+        /* ================= GAME 4: MEMORY ================= */
+        const emjs = ['🧸', '🎀', '💖', '🌹', '🐧', '💋']; let memBoard = [], firstFlip = null, memActive = true, myMemScore = 0, partMemScore = 0, myMemTurn = false;
+        function startMemory() { myMemScore = 0; partMemScore = 0; document.getElementById('my-mem-score').innerText = `Me: 0`; document.getElementById('partner-mem-score').innerText = `Partner: 0`;
